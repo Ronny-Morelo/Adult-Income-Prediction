@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adult Income Prediction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+
+<header class="hero">
+  <div class="container">
+    <h1>Adult Income Prediction</h1>
+    <p>
+      Sistema de clasificación con Machine Learning para predecir si una persona
+      tiene ingresos mayores o menores a 50K anuales.
+    </p>
+  </div>
+</header>
+
+<main class="container main-grid">
+
+  <!-- PREDICCIÓN INDIVIDUAL -->
+  <section class="card">
+    <h2>Predicción Individual</h2>
+
+    <form id="predictionForm">
+
+      <label>Edad</label>
+      <input type="number" name="age" required>
+
+      <label>Workclass</label>
+      <select name="workclass" required>
+        <option>Private</option>
+        <option>Self-emp-not-inc</option>
+        <option>Federal-gov</option>
+        <option>Local-gov</option>
+        <option>State-gov</option>
+      </select>
+
+      <label>Fnlwgt</label>
+      <input type="number" name="fnlwgt" required>
+
+      <label>Educación</label>
+      <select name="education" required>
+        <option>Bachelors</option>
+        <option>HS-grad</option>
+        <option>Masters</option>
+        <option>Doctorate</option>
+        <option>Some-college</option>
+      </select>
+
+      <label>Education Num</label>
+      <input type="number" name="education_num" required>
+
+      <label>Estado Civil</label>
+      <select name="marital" required>
+        <option>Never-married</option>
+        <option>Married-civ-spouse</option>
+        <option>Divorced</option>
+      </select>
+
+      <label>Ocupación</label>
+      <select name="occupation" required>
+        <option>Tech-support</option>
+        <option>Sales</option>
+        <option>Exec-managerial</option>
+        <option>Prof-specialty</option>
+        <option>Craft-repair</option>
+      </select>
+
+      <label>Relationship</label>
+      <select name="relationship" required>
+        <option>Husband</option>
+        <option>Not-in-family</option>
+        <option>Own-child</option>
+        <option>Unmarried</option>
+      </select>
+
+      <label>Race</label>
+      <select name="race" required>
+        <option>White</option>
+        <option>Black</option>
+        <option>Asian-Pac-Islander</option>
+      </select>
+
+      <label>Sex</label>
+      <select name="sex" required>
+        <option>Male</option>
+        <option>Female</option>
+      </select>
+
+      <label>Capital Gain</label>
+      <input type="number" name="capital_gain" required>
+
+      <label>Capital Loss</label>
+      <input type="number" name="capital_loss" required>
+
+      <label>Horas por semana</label>
+      <input type="number" name="hours" required>
+
+      <label>País</label>
+      <select name="native_country" required>
+        <option>United-States</option>
+        <option>Mexico</option>
+        <option>Canada</option>
+        <option>Cuba</option>
+      </select>
+
+      <label>Modelo a usar</label>
+      <select name="model" required>
+        <option value="logistic">Regresión Logística</option>
+        <option value="neural">Red Neuronal</option>
+        <option value="both">Comparar Ambos</option>
+      </select>
+
+      <button type="submit">Predecir</button>
+    </form>
+
+    <div class="result-box" id="resultBox" style="display:none;"></div>
+  </section>
+
+  <!-- PREDICCIÓN POR LOTES -->
+  <section class="card">
+    <h2>Predicción por Lotes</h2>
+
+    <form id="batchForm" enctype="multipart/form-data">
+      <label>Subir archivo CSV</label>
+      <input type="file" id="csvFile" accept=".csv" required>
+
+      <label>Modelo a evaluar</label>
+      <select id="batchModel" name="model" required>
+        <option value="logistic">Regresión Logística</option>
+        <option value="neural">Red Neuronal</option>
+        <option value="both">Comparar Ambos</option>
+      </select>
+
+      <button type="submit">Procesar Archivo</button>
+    </form>
+
+    <div class="metrics" id="metricsBox" style="display:none;"></div>
+  </section>
+
+</main>
+
+<script>
+const predictionForm = document.getElementById("predictionForm");
+const resultBox = document.getElementById("resultBox");
+
+predictionForm.addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const formData = new FormData(predictionForm);
+
+  const response = await fetch("/predict", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await response.json();
+
+  resultBox.style.display = "block";
+  resultBox.innerHTML = `
+    <strong>Resultado:</strong> ${data.result}<br>
+    <strong>Confianza:</strong> ${data.confidence}%
+  `;
+});
+
+
+const batchForm = document.getElementById("batchForm");
+const metricsBox = document.getElementById("metricsBox");
+
+batchForm.addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const fileInput = document.getElementById("csvFile");
+  const modelSelected = document.getElementById("batchModel").value;
+
+  if (!fileInput.files.length) {
+    alert("Selecciona un archivo CSV");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", fileInput.files[0]);
+  formData.append("model", modelSelected);
+
+  const response = await fetch("/batch_predict", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await response.json();
+
+  metricsBox.style.display = "block";
+
+  if (data.error) {
+    metricsBox.innerHTML = `
+      <h3>Error</h3>
+      <p>${data.error}</p>
+    `;
+    return;
+  }
+
+  if (modelSelected === "both") {
+    metricsBox.innerHTML = `
+      <h3>Comparación de Ambos Modelos</h3>
+
+      <h3>Regresión Logística</h3>
+      <p><strong>Accuracy:</strong> ${data.accuracy_log}%</p>
+      <p><strong>Precision:</strong> ${data.precision_log}%</p>
+      <p><strong>Recall:</strong> ${data.recall_log}%</p>
+
+      <h3>Matriz de Confusión - Regresión Logística</h3>
+      <table>
+        <tr>
+          <th></th>
+          <th>Predijo No</th>
+          <th>Predijo Sí</th>
+        </tr>
+        <tr>
+          <td>Real No</td>
+          <td>${data.matrix_log[0][0]}</td>
+          <td>${data.matrix_log[0][1]}</td>
+        </tr>
+        <tr>
+          <td>Real Sí</td>
+          <td>${data.matrix_log[1][0]}</td>
+          <td>${data.matrix_log[1][1]}</td>
+        </tr>
+      </table>
+
+      <h3>Red Neuronal</h3>
+      <p><strong>Accuracy:</strong> ${data.accuracy_nn}%</p>
+      <p><strong>Precision:</strong> ${data.precision_nn}%</p>
+      <p><strong>Recall:</strong> ${data.recall_nn}%</p>
+
+      <h3>Matriz de Confusión - Red Neuronal</h3>
+      <table>
+        <tr>
+          <th></th>
+          <th>Predijo No</th>
+          <th>Predijo Sí</th>
+        </tr>
+        <tr>
+          <td>Real No</td>
+          <td>${data.matrix_nn[0][0]}</td>
+          <td>${data.matrix_nn[0][1]}</td>
+        </tr>
+        <tr>
+          <td>Real Sí</td>
+          <td>${data.matrix_nn[1][0]}</td>
+          <td>${data.matrix_nn[1][1]}</td>
+        </tr>
+      </table>
+    `;
+  }
+
+  else {
+    metricsBox.innerHTML = `
+      <h3>Métricas del Modelo</h3>
+      <p><strong>Modelo:</strong> ${data.model}</p>
+      <p><strong>Accuracy:</strong> ${data.accuracy}%</p>
+      <p><strong>Precision:</strong> ${data.precision}%</p>
+      <p><strong>Recall:</strong> ${data.recall}%</p>
+
+      <h3>Matriz de Confusión</h3>
+      <table>
+        <tr>
+          <th></th>
+          <th>Predijo No</th>
+          <th>Predijo Sí</th>
+        </tr>
+        <tr>
+          <td>Real No</td>
+          <td>${data.matrix[0][0]}</td>
+          <td>${data.matrix[0][1]}</td>
+        </tr>
+        <tr>
+          <td>Real Sí</td>
+          <td>${data.matrix[1][0]}</td>
+          <td>${data.matrix[1][1]}</td>
+        </tr>
+      </table>
+    `;
+  }
+});
+</script>
+
+<footer class="footer">
+  <div class="footer-container">
+    <h2>Adult Income Prediction</h2>
+    <p class="footer-subtitle">
+      Sistema de Machine Learning para la predicción de ingresos anuales
+    </p>
+
+    <div class="footer-info">
+      <div>
+        <h3>Proyecto Final</h3>
+        <p>Analítica de Datos</p>
+      </div>
+
+      <div>
+        <h3>Desarrollado por</h3>
+        <p>Ronny Morelo</p>
+        <p>Ingeniería de Sistemas</p>
+      </div>
+
+      <div>
+        <h3>Universidad</h3>
+        <p>Universidad Cooperativa de Colombia</p>
+        <p>2026</p>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>© 2026 - Todos los derechos reservados</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
